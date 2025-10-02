@@ -1,0 +1,246 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8" />
+  <title>P2P калькулятор: USD→USDT vs USD→GEL→USDT</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <style>
+    :root { --bg:#0b0d10; --card:#12161b; --ink:#e8edf2; --muted:#9aa6b2; --ok:#19c37d; --bad:#ff6b6b; --line:#1c232b; --accent:#4da3ff; }
+    * { box-sizing: border-box; }
+    body { margin:0; background:var(--bg); color:var(--ink); font:14px/1.4 system-ui, -apple-system, Segoe UI, Roboto, Inter, Arial, sans-serif; }
+    .wrap { max-width:980px; margin:24px auto 72px; padding:0 16px; }
+    h1 { font-size:20px; margin:0 0 16px; }
+    .grid { display:grid; grid-template-columns: 1fr; gap:16px; }
+    @media (min-width:880px){ .grid { grid-template-columns: 1fr 1fr; } }
+    .card { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:16px; }
+    .card h2 { font-size:16px; margin:0 0 12px; color:var(--accent); }
+    .row { display:grid; grid-template-columns: 1.2fr 1fr; gap:10px; align-items:center; margin:8px 0; }
+    .row label { color:var(--muted); }
+    input[type="number"] { width:100%; padding:10px 12px; border-radius:10px; border:1px solid var(--line); background:#0f1318; color:var(--ink); }
+    input::placeholder { color:#5c6a78; }
+    .btns { display:flex; gap:12px; flex-wrap:wrap; margin-top:8px; }
+    button { appearance:none; border:1px solid var(--line); background:#0f1318; color:var(--ink); padding:10px 14px; border-radius:10px; cursor:pointer; }
+    button.primary { background:var(--accent); color:#051018; border-color:transparent; font-weight:600; }
+    .out { margin-top:16px; border-top:1px dashed var(--line); padding-top:12px; font-feature-settings:"tnum" 1, "cv02" 1; }
+    .key { color:var(--muted); }
+    .monos { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace; }
+    .ok { color:var(--ok); }
+    .bad { color:var(--bad); }
+    .winner { border:1px solid var(--ok); }
+    .summary { margin-top:16px; padding:12px; border-radius:10px; background:#0f141a; border:1px solid var(--line); }
+    .tiny { font-size:12px; color:var(--muted); }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <h1>P2P калькулятор выгодности</h1>
+
+    <div class="card">
+      <div class="row">
+        <label for="usd_amount">Сумма на карте (USD)</label>
+        <input id="usd_amount" type="number" inputmode="decimal" step="0.01" placeholder="Напр. 1500" />
+      </div>
+      <div class="btns">
+        <button data-preset="500">+500</button>
+        <button data-preset="1000">+1000</button>
+        <button data-preset="clear">Очистить</button>
+        <button id="calc" class="primary">Рассчитать</button>
+      </div>
+      <div class="tiny">Модель считает эффективную стоимость 1 USDT с учетом всех введенных комиссий/конверсий.</div>
+    </div>
+
+    <div class="grid" style="margin-top:16px;">
+      <div class="card" id="routeA">
+        <h2>Маршрут A: USD → USDT (P2P за USD)</h2>
+        <div class="row">
+          <label for="a_price">Цена USDT в USD</label>
+          <input id="a_price" type="number" step="0.0001" placeholder="Напр. 1.0020" />
+        </div>
+        <div class="row">
+          <label for="a_fee_pct">Комиссия/наценка P2P (%)</label>
+          <input id="a_fee_pct" type="number" step="0.01" placeholder="0" />
+        </div>
+        <div class="row">
+          <label for="a_fee_fix">Фикс. комиссия (USD)</label>
+          <input id="a_fee_fix" type="number" step="0.01" placeholder="0" />
+        </div>
+        <div class="out monos" id="a_out"></div>
+      </div>
+
+      <div class="card" id="routeB">
+        <h2>Маршрут B: USD → GEL (банк) → USDT (P2P за GEL)</h2>
+        <div class="row">
+          <label for="b_rate">Курс банка (GEL за 1 USD)</label>
+          <input id="b_rate" type="number" step="0.0001" placeholder="Напр. 2.70" />
+        </div>
+        <div class="row">
+          <label for="b_bank_pct">Комиссия банка (%)</label>
+          <input id="b_bank_pct" type="number" step="0.01" placeholder="0.30" />
+        </div>
+        <div class="row">
+          <label for="b_bank_fix">Фикс. комиссия банка (USD)</label>
+          <input id="b_bank_fix" type="number" step="0.01" placeholder="0" />
+        </div>
+        <div class="row">
+          <label for="b_price">Цена USDT в GEL</label>
+          <input id="b_price" type="number" step="0.0001" placeholder="Напр. 2.72" />
+        </div>
+        <div class="row">
+          <label for="b_p2p_pct">Комиссия/наценка P2P (%)</label>
+          <input id="b_p2p_pct" type="number" step="0.01" placeholder="0" />
+        </div>
+        <div class="row">
+          <label for="b_p2p_fix">Фикс. комиссия P2P (GEL)</label>
+          <input id="b_p2p_fix" type="number" step="0.01" placeholder="0" />
+        </div>
+        <div class="out monos" id="b_out"></div>
+      </div>
+    </div>
+
+    <div class="card summary" id="summary">
+      <div class="monos" id="cmp"></div>
+      <div class="tiny" style="margin-top:6px;">Эффективная цена = исходные USD / полученные USDT. Ниже — лучше.</div>
+    </div>
+  </div>
+
+  <script>
+    const $ = id => document.getElementById(id);
+    const nf = (x, d=4) => Number.isFinite(x) ? Number(x).toFixed(d) : "—";
+    const clampNonNeg = v => Math.max(0, v || 0);
+
+    const inputs = {
+      usd: $("usd_amount"),
+      a_price: $("a_price"),
+      a_fee_pct: $("a_fee_pct"),
+      a_fee_fix: $("a_fee_fix"),
+      b_rate: $("b_rate"),
+      b_bank_pct: $("b_bank_pct"),
+      b_bank_fix: $("b_bank_fix"),
+      b_price: $("b_price"),
+      b_p2p_pct: $("b_p2p_pct"),
+      b_p2p_fix: $("b_p2p_fix"),
+    };
+
+    // Preset buttons
+    document.querySelectorAll("[data-preset]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const val = btn.dataset.preset;
+        if (val === "clear") { inputs.usd.value = ""; return; }
+        inputs.usd.value = (+inputs.usd.value || 0) + Number(val);
+      });
+    });
+
+    $("calc").addEventListener("click", run);
+    Object.values(inputs).forEach(i => i.addEventListener("change", run));
+
+    function run() {
+      const USD = +inputs.usd.value || 0;
+
+      // Route A: USD → USDT
+      const a_price = +inputs.a_price.value || 0;               // USD per 1 USDT
+      const a_fee_pct = clampNonNeg((+inputs.a_fee_pct.value || 0) / 100);
+      const a_fee_fix = clampNonNeg(+inputs.a_fee_fix.value || 0);
+      let a = { ok:false };
+
+      if (USD > 0 && a_price > 0) {
+        const a_fees_usd = USD * a_fee_pct + a_fee_fix;
+        const a_net_usd_to_seller = USD - a_fees_usd;
+        const a_usdt = a_net_usd_to_seller > 0 ? a_net_usd_to_seller / a_price : 0;
+        const a_eff_usd_per_usdt = a_usdt > 0 ? USD / a_usdt : Infinity; // lower is better
+
+        a = {
+          ok:true,
+          fees_usd: a_fees_usd,
+          net_usd_to_seller: a_net_usd_to_seller,
+          usdt: a_usdt,
+          eff: a_eff_usd_per_usdt
+        };
+      }
+
+      // Route B: USD → GEL (bank) → USDT
+      const b_rate = +inputs.b_rate.value || 0;                 // GEL per 1 USD
+      const b_bank_pct = clampNonNeg((+inputs.b_bank_pct.value || 0) / 100);
+      const b_bank_fix = clampNonNeg(+inputs.b_bank_fix.value || 0);
+      const b_price = +inputs.b_price.value || 0;               // GEL per 1 USDT
+      const b_p2p_pct = clampNonNeg((+inputs.b_p2p_pct.value || 0) / 100);
+      const b_p2p_fix = clampNonNeg(+inputs.b_p2p_fix.value || 0);
+      let b = { ok:false };
+
+      if (USD > 0 && b_rate > 0 && b_price > 0) {
+        const b_bank_fees_usd = USD * b_bank_pct + b_bank_fix;
+        const b_usd_after_bank = USD - b_bank_fees_usd;
+        const b_gel = b_usd_after_bank * b_rate;
+        const b_p2p_fees_gel = b_gel * b_p2p_pct + b_p2p_fix;
+        const b_gel_to_seller = b_gel - b_p2p_fees_gel;
+        const b_usdt = b_gel_to_seller > 0 ? b_gel_to_seller / b_price : 0;
+        const b_eff_usd_per_usdt = b_usdt > 0 ? USD / b_usdt : Infinity;
+
+        b = {
+          ok:true,
+          bank_fees_usd: b_bank_fees_usd,
+          usd_after_bank: b_usd_after_bank,
+          gel: b_gel,
+          p2p_fees_gel: b_p2p_fees_gel,
+          gel_to_seller: b_gel_to_seller,
+          usdt: b_usdt,
+          eff: b_eff_usd_per_usdt
+        };
+      }
+
+      // Render A
+      $("a_out").innerHTML = a.ok ? [
+        `Ввод:           ${nf(USD,2)} USD`,
+        `Комиссии:       ${nf(a.fees_usd,2)} USD`,
+        `До продавца:    ${nf(a.net_usd_to_seller,2)} USD`,
+        `Получите:       ${nf(a.usdt,6)} USDT`,
+        `Эффективно:     ${nf(a.eff,6)} USD за 1 USDT`
+      ].join("<br>") : `<span class="bad">Недостаточно данных: введите сумму USD и цену USDT в USD.</span>`;
+
+      // Render B
+      $("b_out").innerHTML = b.ok ? [
+        `Ввод:               ${nf(USD,2)} USD`,
+        `Комиссии банка:     ${nf(b.bank_fees_usd,2)} USD`,
+        `После банка:        ${nf(b.usd_after_bank,2)} USD`,
+        `Получено в GEL:     ${nf(b.gel,2)} GEL`,
+        `Комиссии P2P:       ${nf(b.p2p_fees_gel,2)} GEL`,
+        `До продавца (GEL):  ${nf(b.gel_to_seller,2)} GEL`,
+        `Получите:           ${nf(b.usdt,6)} USDT`,
+        `Эффективно:         ${nf(b.eff,6)} USD за 1 USDT`
+      ].join("<br>") : `<span class="bad">Недостаточно данных: введите курс банка, цену USDT в GEL и сумму USD.</span>`;
+
+      // Compare
+      const sum = $("summary");
+      const cmp = $("cmp");
+      sum.classList.remove("winner");
+      $("routeA").classList.remove("winner");
+      $("routeB").classList.remove("winner");
+
+      if (a.ok || b.ok) {
+        let msg = "";
+        if (a.ok && b.ok) {
+          const betterA = a.eff < b.eff;
+          const win = betterA ? "Маршрут A (USD→USDT)" : "Маршрут B (USD→GEL→USDT)";
+          const worse = betterA ? "B" : "A";
+          const diff = Math.abs(a.eff - b.eff);
+          const pct = (diff / Math.min(a.eff, b.eff)) * 100;
+
+          msg = [
+            `<div><span class="key">Итог:</span> <span class="ok">${win}</span> дешевле.</div>`,
+            `<div><span class="key">Разница:</span> ${nf(diff,6)} USD/USDT (~${nf(pct,2)}%).</div>`,
+            `<div><span class="key">A:</span> ${a.ok ? nf(a.eff,6) : "—"} USD/USDT; <span class="key">B:</span> ${b.ok ? nf(b.eff,6) : "—"} USD/USDT.</div>`
+          ].join("");
+          sum.classList.add("winner");
+          (betterA ? $("routeA") : $("routeB")).classList.add("winner");
+        } else if (a.ok) {
+          msg = `<div><span class="key">Итог:</span> заполните данные маршрута B для сравнения. Текущая эффективная цена A: <b>${nf(a.eff,6)}</b> USD/USDT.</div>`;
+        } else if (b.ok) {
+          msg = `<div><span class="key">Итог:</span> заполните данные маршрута A для сравнения. Текущая эффективная цена B: <b>${nf(b.eff,6)}</b> USD/USDT.</div>`;
+        }
+        cmp.innerHTML = msg;
+      } else {
+        cmp.innerHTML = `<span class="bad">Введите данные хотя бы по одному маршруту.</span>`;
+      }
+    }
+  </script>
+</body>
+</html>
